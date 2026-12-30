@@ -1,13 +1,15 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { CircleAlertIcon } from "lucide-react"
+import { CircleAlertIcon, LinkIcon } from "lucide-react"
 
 import { Dropzone } from "@/components/dropzone"
 import { FileList, FileListSkeleton } from "@/components/file-list"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -18,14 +20,35 @@ import { UploadList } from "@/components/upload-list"
 import { useUploads } from "@/hooks/use-uploads"
 import type { StoredFile } from "@/lib/files"
 
+const shareUrl = (id: string) => `${window.location.origin}/f/${id}`
+
 async function copyLink(id: string) {
-  const url = `${window.location.origin}/f/${id}`
+  const url = shareUrl(id)
   try {
     await navigator.clipboard.writeText(url)
     toast.add({ type: "success", title: "Link copied", description: url })
   } catch {
     // The clipboard is unavailable on plain-HTTP origins.
     toast.add({ type: "info", title: "Copy this link", description: url })
+  }
+}
+
+/** Copies every share link, one per line. */
+async function copyAllLinks(files: StoredFile[]) {
+  try {
+    await navigator.clipboard.writeText(
+      files.map((file) => shareUrl(file.id)).join("\n")
+    )
+    toast.add({
+      type: "success",
+      title: files.length === 1 ? "1 link copied" : `${files.length} links copied`,
+    })
+  } catch {
+    toast.add({
+      type: "error",
+      title: "Could not copy the links",
+      description: "Your browser blocked access to the clipboard.",
+    })
   }
 }
 
@@ -87,6 +110,18 @@ export function FileManager() {
           <CardDescription>
             Anyone with a link can download the file.
           </CardDescription>
+          {files && files.length > 0 && (
+            <CardAction>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => copyAllLinks(files)}
+              >
+                <LinkIcon data-icon="inline-start" />
+                Copy all links
+              </Button>
+            </CardAction>
+          )}
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {error && (
