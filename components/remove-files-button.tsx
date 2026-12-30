@@ -5,16 +5,20 @@ import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/toast"
 import type { StoredFile } from "@/lib/files"
 
-export function RemoveAllButton({
+/** Removes several files at once: the selected ones, or the whole list. */
+export function RemoveFilesButton({
   files,
+  all,
   onRemoved,
 }: {
   files: StoredFile[]
+  all: boolean
   onRemoved: (ids: string[]) => void
 }) {
-  const label = files.length === 1 ? "1 file" : `${files.length} files`
+  const count = files.length === 1 ? "1 file" : `${files.length} files`
+  const label = all ? "Delete all" : "Delete"
 
-  async function removeAll() {
+  async function remove() {
     // Only the listed files: one uploaded by someone else meanwhile is kept.
     const ids = files.map((file) => file.id)
     const response = await fetch("/api/files", {
@@ -26,22 +30,28 @@ export function RemoveAllButton({
       const data = await response.json().catch(() => null)
       throw new Error(data?.error ?? "Could not remove the files.")
     }
-    toast.add({ type: "success", title: `${label} removed` })
+    toast.add({ type: "success", title: `${count} removed` })
     onRemoved(ids)
   }
 
   return (
     <ConfirmRemove
       trigger={
-        <Button variant="destructive" size="sm" aria-label="Delete all files" />
+        <Button
+          variant="destructive"
+          size="sm"
+          aria-label={all ? "Delete all files" : "Delete selected files"}
+        />
       }
-      title={`Delete all ${label}?`}
-      description="Every file in the list will be deleted for everyone and all their links will stop working. This can't be undone."
-      confirmLabel="Delete all"
-      onConfirm={removeAll}
+      title={all ? `Delete all ${count}?` : `Delete ${count}?`}
+      description={`${
+        all ? "Every file in the list" : "The selected files"
+      } will be deleted for everyone and all their links will stop working. This can't be undone.`}
+      confirmLabel={label}
+      onConfirm={remove}
     >
       <Trash2Icon data-icon="inline-start" />
-      <span className="hidden sm:inline">Delete all</span>
+      <span className="hidden sm:inline">{label}</span>
     </ConfirmRemove>
   )
 }

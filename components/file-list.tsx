@@ -1,7 +1,8 @@
-import { DownloadIcon, FileIcon, FolderOpenIcon, LinkIcon } from "lucide-react"
+import { DownloadIcon, FolderOpenIcon, LinkIcon } from "lucide-react"
 
 import { RemoveFileButton } from "@/components/remove-file-button"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Empty,
   EmptyDescription,
@@ -38,10 +39,14 @@ export function FileListSkeleton() {
 
 export function FileList({
   files,
+  selectedIds,
+  onSelect,
   onCopyLink,
   onRemoved,
 }: {
   files: StoredFile[]
+  selectedIds: string[]
+  onSelect: (ids: string[]) => void
   onCopyLink: (id: string) => void
   onRemoved: (ids: string[]) => void
 }) {
@@ -64,7 +69,17 @@ export function FileList({
       {files.map((file) => (
         <Item key={file.id} variant="outline" role="listitem">
           <ItemMedia variant="icon">
-            <FileIcon />
+            <Checkbox
+              aria-label={`Select ${file.name}`}
+              checked={selectedIds.includes(file.id)}
+              onCheckedChange={(checked) =>
+                onSelect(
+                  checked
+                    ? [...selectedIds, file.id]
+                    : selectedIds.filter((id) => id !== file.id)
+                )
+              }
+            />
           </ItemMedia>
           <ItemContent className="min-w-0">
             <ItemTitle className="max-w-full">

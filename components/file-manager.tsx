@@ -1,16 +1,14 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { CircleAlertIcon, LinkIcon } from "lucide-react"
+import { CircleAlertIcon } from "lucide-react"
 
 import { Dropzone } from "@/components/dropzone"
 import { FileList, FileListSkeleton } from "@/components/file-list"
-import { RemoveAllButton } from "@/components/remove-all-button"
+import { FileToolbar } from "@/components/file-toolbar"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -35,12 +33,10 @@ async function copyLink(id: string) {
   }
 }
 
-/** Copies every share link, one per line. */
-async function copyAllLinks(files: StoredFile[]) {
+/** Copies the share links of several files, one per line. */
+async function copyLinks(files: StoredFile[]) {
   try {
-    await copyText(
-      files.map((file) => shareUrl(file.id)).join("\n")
-    )
+    await copyText(files.map((file) => shareUrl(file.id)).join("\n"))
     toast.add({
       type: "success",
       title: files.length === 1 ? "1 link copied" : `${files.length} links copied`,
@@ -66,6 +62,9 @@ async function fetchFiles(): Promise<StoredFile[]> {
 export function FileManager() {
   const [files, setFiles] = useState<StoredFile[]>()
   const [error, setError] = useState<string>()
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  // Derived, so files that are gone never count as selected.
+  const selected = files?.filter((file) => selectedIds.includes(file.id)) ?? []
 
   const refresh = useCallback(
     () =>
@@ -112,19 +111,6 @@ export function FileManager() {
           <CardDescription>
             Anyone with a link can download the file.
           </CardDescription>
-          {files && files.length > 0 && (
-            <CardAction className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => copyAllLinks(files)}
-              >
-                <LinkIcon data-icon="inline-start" />
-                Copy all links
-              </Button>
-              <RemoveAllButton files={files} onRemoved={onRemoved} />
-            </CardAction>
-          )}
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {error && (
@@ -134,9 +120,20 @@ export function FileManager() {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
+          {files && files.length > 0 && (
+            <FileToolbar
+              files={files}
+              selected={selected}
+              onSelect={setSelectedIds}
+              onCopyLinks={copyLinks}
+              onRemoved={onRemoved}
+            />
+          )}
           {files ? (
             <FileList
               files={files}
+              selectedIds={selectedIds}
+              onSelect={setSelectedIds}
               onCopyLink={copyLink}
               onRemoved={onRemoved}
             />
