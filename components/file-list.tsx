@@ -1,5 +1,6 @@
 import { DownloadIcon, FileIcon, FolderOpenIcon, LinkIcon } from "lucide-react"
 
+import { RemoveFileButton } from "@/components/remove-file-button"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -38,9 +39,11 @@ export function FileListSkeleton() {
 export function FileList({
   files,
   onCopyLink,
+  onRemoved,
 }: {
   files: StoredFile[]
   onCopyLink: (id: string) => void
+  onRemoved: (id: string) => void
 }) {
   if (!files.length) {
     return (
@@ -94,6 +97,7 @@ export function FileList({
               <DownloadIcon data-icon="inline-start" />
               <span className="hidden sm:inline">Download</span>
             </Button>
+            <RemoveFileButton file={file} onRemoved={onRemoved} />
           </ItemActions>
         </Item>
       ))}

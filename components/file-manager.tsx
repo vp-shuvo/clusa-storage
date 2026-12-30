@@ -71,6 +71,10 @@ export function FileManager() {
     [refresh]
   )
 
+  const onRemoved = useCallback((id: string) => {
+    setFiles((all) => all?.filter((file) => file.id !== id))
+  }, [])
+
   const { uploads, add, remove, retry } = useUploads(onUploaded)
 
   return (
@@ -93,7 +97,11 @@ export function FileManager() {
             </Alert>
           )}
           {files ? (
-            <FileList files={files} onCopyLink={copyLink} />
+            <FileList
+              files={files}
+              onCopyLink={copyLink}
+              onRemoved={onRemoved}
+            />
           ) : (
             !error && <FileListSkeleton />
           )}

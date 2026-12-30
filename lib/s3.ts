@@ -2,6 +2,7 @@ import "server-only"
 
 import { randomBytes } from "node:crypto"
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -89,7 +90,7 @@ export async function createUpload(file: {
   return { id, uploadUrl }
 }
 
-export async function getDownloadUrl(id: string) {
+async function findFile(id: string) {
   if (!/^[\w-]+$/.test(id)) return null
 
   const { client, bucket } = getS3()
@@ -102,10 +103,24 @@ export async function getDownloadUrl(id: string) {
   )
   const key = Contents?.[0]?.Key
   const parsed = key && parseKey(key)
-  if (!parsed) return null
+  return parsed ? { key, name: parsed.name } : null
+}
 
-  const asciiName = parsed.name.replace(/[^\x20-\x7e]|["\\]/g, "_")
-  const encodedName = encodeURIComponent(parsed.name).replace(
+export async function deleteFile(id: string) {
+  const file = await findFile(id)
+  if (!file) return
+
+  const { client, bucket } = getS3()
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: file.key }))
+}
+
+export async function getDownloadUrl(id: string) {
+  const file = await findFile(id)
+  if (!file) return null
+
+  const { client, bucket } = getS3()
+  const asciiName = file.name.replace(/[^\x20-\x7e]|["\\]/g, "_")
+  const encodedName = encodeURIComponent(file.name).replace(
     /['()*]/g,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`
   )
@@ -113,7 +128,7 @@ export async function getDownloadUrl(id: string) {
     client,
     new GetObjectCommand({
       Bucket: bucket,
-      Key: key,
+      Key: file.key,
       // Always download, so an uploaded HTML file is never rendered.
       ResponseContentDisposition: `attachment; filename="${asciiName}"; filename*=UTF-8''${encodedName}`,
     }),

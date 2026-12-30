@@ -33,7 +33,7 @@ There is no login: everything is public.
        },
        {
          "Effect": "Allow",
-         "Action": ["s3:PutObject", "s3:GetObject"],
+         "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
          "Resource": "arn:aws:s3:::YOUR_BUCKET/uploads/*"
        }
      ]
@@ -49,4 +49,5 @@ There is no login: everything is public.
 | ----------------- | -------------------------------------------------------- |
 | `GET /api/files`  | Lists uploaded files                                     |
 | `POST /api/files` | Returns a signed URL; the browser uploads directly to S3 |
+| `DELETE /api/files/:id` | Permanently removes a file |
 | `GET /f/:id`      | Share link; redirects to a signed download               |
