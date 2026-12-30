@@ -43,7 +43,7 @@ export function FileList({
 }: {
   files: StoredFile[]
   onCopyLink: (id: string) => void
-  onRemoved: (id: string) => void
+  onRemoved: (ids: string[]) => void
 }) {
   if (!files.length) {
     return (

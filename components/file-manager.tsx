@@ -5,6 +5,7 @@ import { CircleAlertIcon, LinkIcon } from "lucide-react"
 
 import { Dropzone } from "@/components/dropzone"
 import { FileList, FileListSkeleton } from "@/components/file-list"
+import { RemoveAllButton } from "@/components/remove-all-button"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,6 +19,7 @@ import {
 import { toast } from "@/components/ui/toast"
 import { UploadList } from "@/components/upload-list"
 import { useUploads } from "@/hooks/use-uploads"
+import { copyText } from "@/lib/clipboard"
 import type { StoredFile } from "@/lib/files"
 
 const shareUrl = (id: string) => `${window.location.origin}/f/${id}`
@@ -25,10 +27,10 @@ const shareUrl = (id: string) => `${window.location.origin}/f/${id}`
 async function copyLink(id: string) {
   const url = shareUrl(id)
   try {
-    await navigator.clipboard.writeText(url)
+    await copyText(url)
     toast.add({ type: "success", title: "Link copied", description: url })
   } catch {
-    // The clipboard is unavailable on plain-HTTP origins.
+    // Show the link so it can be copied by hand.
     toast.add({ type: "info", title: "Copy this link", description: url })
   }
 }
@@ -36,7 +38,7 @@ async function copyLink(id: string) {
 /** Copies every share link, one per line. */
 async function copyAllLinks(files: StoredFile[]) {
   try {
-    await navigator.clipboard.writeText(
+    await copyText(
       files.map((file) => shareUrl(file.id)).join("\n")
     )
     toast.add({
@@ -94,8 +96,8 @@ export function FileManager() {
     [refresh]
   )
 
-  const onRemoved = useCallback((id: string) => {
-    setFiles((all) => all?.filter((file) => file.id !== id))
+  const onRemoved = useCallback((ids: string[]) => {
+    setFiles((all) => all?.filter((file) => !ids.includes(file.id)))
   }, [])
 
   const { uploads, add, remove, retry } = useUploads(onUploaded)
@@ -111,7 +113,7 @@ export function FileManager() {
             Anyone with a link can download the file.
           </CardDescription>
           {files && files.length > 0 && (
-            <CardAction>
+            <CardAction className="flex gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -120,6 +122,7 @@ export function FileManager() {
                 <LinkIcon data-icon="inline-start" />
                 Copy all links
               </Button>
+              <RemoveAllButton files={files} onRemoved={onRemoved} />
             </CardAction>
           )}
         </CardHeader>

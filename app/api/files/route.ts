@@ -1,7 +1,13 @@
 import { connection } from "next/server"
 
 import { MAX_FILE_SIZE, formatBytes } from "@/lib/files"
-import { S3ConfigError, createUpload, listFiles } from "@/lib/s3"
+import {
+  S3ConfigError,
+  createUpload,
+  deleteErrorMessage,
+  deleteFiles,
+  listFiles,
+} from "@/lib/s3"
 
 function errorResponse(error: unknown, fallback: string) {
   console.error(error)
@@ -18,6 +24,23 @@ export async function GET() {
     return Response.json({ files: await listFiles() })
   } catch (error) {
     return errorResponse(error, "Could not load files from storage.")
+  }
+}
+
+/** Permanently removes the files with the given ids. */
+export async function DELETE(request: Request) {
+  const body = await request.json().catch(() => null)
+  const ids: unknown = body?.ids
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) {
+    return Response.json({ error: "Invalid file ids." }, { status: 400 })
+  }
+
+  try {
+    await deleteFiles(ids)
+    return new Response(null, { status: 204 })
+  } catch (error) {
+    console.error(error)
+    return Response.json({ error: deleteErrorMessage(error) }, { status: 500 })
   }
 }
 

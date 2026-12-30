@@ -49,5 +49,6 @@ There is no login: everything is public.
 | ----------------- | -------------------------------------------------------- |
 | `GET /api/files`  | Lists uploaded files                                     |
 | `POST /api/files` | Returns a signed URL; the browser uploads directly to S3 |
+| `DELETE /api/files` | Permanently removes the files with the given `ids` |
 | `DELETE /api/files/:id` | Permanently removes a file |
 | `GET /f/:id`      | Share link; redirects to a signed download               |

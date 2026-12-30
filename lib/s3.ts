@@ -3,6 +3,7 @@ import "server-only"
 import { randomBytes } from "node:crypto"
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -112,6 +113,39 @@ export async function deleteFile(id: string) {
 
   const { client, bucket } = getS3()
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: file.key }))
+}
+
+export async function deleteFiles(ids: string[]) {
+  const { client, bucket } = getS3()
+  const wanted = new Set(ids)
+  const keys = (await listFiles())
+    .filter((file) => wanted.has(file.id))
+    .map((file) => ({ Key: `${PREFIX}${file.id}/${file.name}` }))
+
+  // S3 deletes at most 1000 objects per request.
+  for (let start = 0; start < keys.length; start += 1000) {
+    const { Errors } = await client.send(
+      new DeleteObjectsCommand({
+        Bucket: bucket,
+        Delete: { Objects: keys.slice(start, start + 1000), Quiet: true },
+      })
+    )
+    // Failures of single objects come back inside a successful response.
+    if (Errors?.length) {
+      const error = new Error(Errors[0].Message)
+      error.name = Errors[0].Code ?? "DeleteError"
+      throw error
+    }
+  }
+}
+
+/** Explains a failed delete without exposing AWS details. */
+export function deleteErrorMessage(error: unknown) {
+  if (error instanceof S3ConfigError) return error.message
+  if (error instanceof Error && error.name === "AccessDenied") {
+    return "The AWS key is not allowed to delete files (s3:DeleteObject)."
+  }
+  return "Could not delete from storage."
 }
 
 export async function getDownloadUrl(id: string) {
