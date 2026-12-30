@@ -9,6 +9,7 @@ import {
   PutObjectCommand,
   S3Client,
   paginateListObjectsV2,
+  type _Object,
 } from "@aws-sdk/client-s3"
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
 
@@ -49,6 +50,19 @@ function parseKey(key: string) {
   return id && name ? { id, name } : null
 }
 
+function toStoredFile(object: _Object): StoredFile | null {
+  const parsed = parseKey(object.Key ?? "")
+  return (
+    parsed && {
+      ...parsed,
+      size: object.Size ?? 0,
+      uploadedAt: (object.LastModified ?? new Date(0)).toISOString(),
+    }
+  )
+}
+
+const keyOf = (file: StoredFile) => `${PREFIX}${file.id}/${file.name}`
+
 export async function listFiles(): Promise<StoredFile[]> {
   const { client, bucket } = getS3()
   const files: StoredFile[] = []
@@ -58,13 +72,8 @@ export async function listFiles(): Promise<StoredFile[]> {
     { Bucket: bucket, Prefix: PREFIX }
   )) {
     for (const object of page.Contents ?? []) {
-      const parsed = parseKey(object.Key ?? "")
-      if (!parsed) continue
-      files.push({
-        ...parsed,
-        size: object.Size ?? 0,
-        uploadedAt: (object.LastModified ?? new Date(0)).toISOString(),
-      })
+      const file = toStoredFile(object)
+      if (file) files.push(file)
     }
   }
 
@@ -91,7 +100,7 @@ export async function createUpload(file: {
   return { id, uploadUrl }
 }
 
-async function findFile(id: string) {
+export async function getFile(id: string) {
   if (!/^[\w-]+$/.test(id)) return null
 
   const { client, bucket } = getS3()
@@ -102,17 +111,15 @@ async function findFile(id: string) {
       MaxKeys: 1,
     })
   )
-  const key = Contents?.[0]?.Key
-  const parsed = key && parseKey(key)
-  return parsed ? { key, name: parsed.name } : null
+  return Contents?.[0] ? toStoredFile(Contents[0]) : null
 }
 
 export async function deleteFile(id: string) {
-  const file = await findFile(id)
+  const file = await getFile(id)
   if (!file) return
 
   const { client, bucket } = getS3()
-  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: file.key }))
+  await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: keyOf(file) }))
 }
 
 export async function deleteFiles(ids: string[]) {
@@ -120,7 +127,7 @@ export async function deleteFiles(ids: string[]) {
   const wanted = new Set(ids)
   const keys = (await listFiles())
     .filter((file) => wanted.has(file.id))
-    .map((file) => ({ Key: `${PREFIX}${file.id}/${file.name}` }))
+    .map((file) => ({ Key: keyOf(file) }))
 
   // S3 deletes at most 1000 objects per request.
   for (let start = 0; start < keys.length; start += 1000) {
@@ -149,7 +156,7 @@ export function deleteErrorMessage(error: unknown) {
 }
 
 export async function getDownloadUrl(id: string) {
-  const file = await findFile(id)
+  const file = await getFile(id)
   if (!file) return null
 
   const { client, bucket } = getS3()
@@ -162,7 +169,7 @@ export async function getDownloadUrl(id: string) {
     client,
     new GetObjectCommand({
       Bucket: bucket,
-      Key: file.key,
+      Key: keyOf(file),
       // Always download, so an uploaded HTML file is never rendered.
       ResponseContentDisposition: `attachment; filename="${asciiName}"; filename*=UTF-8''${encodedName}`,
     }),

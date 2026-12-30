@@ -17,38 +17,8 @@ import {
 import { toast } from "@/components/ui/toast"
 import { UploadList } from "@/components/upload-list"
 import { useUploads } from "@/hooks/use-uploads"
-import { copyText } from "@/lib/clipboard"
 import type { StoredFile } from "@/lib/files"
-
-const shareUrl = (id: string) => `${window.location.origin}/f/${id}`
-
-async function copyLink(id: string) {
-  const url = shareUrl(id)
-  try {
-    await copyText(url)
-    toast.add({ type: "success", title: "Link copied", description: url })
-  } catch {
-    // Show the link so it can be copied by hand.
-    toast.add({ type: "info", title: "Copy this link", description: url })
-  }
-}
-
-/** Copies the share links of several files, one per line. */
-async function copyLinks(files: StoredFile[]) {
-  try {
-    await copyText(files.map((file) => shareUrl(file.id)).join("\n"))
-    toast.add({
-      type: "success",
-      title: files.length === 1 ? "1 link copied" : `${files.length} links copied`,
-    })
-  } catch {
-    toast.add({
-      type: "error",
-      title: "Could not copy the links",
-      description: "Your browser blocked access to the clipboard.",
-    })
-  }
-}
+import { copyShareLink } from "@/lib/share"
 
 async function fetchFiles(): Promise<StoredFile[]> {
   const response = await fetch("/api/files")
@@ -88,7 +58,7 @@ export function FileManager() {
         type: "success",
         title: "Upload complete",
         description: file.name,
-        actionProps: { children: "Copy link", onClick: () => copyLink(id) },
+        actionProps: { children: "Copy link", onClick: () => copyShareLink([id]) },
       })
       void refresh()
     },
@@ -125,7 +95,6 @@ export function FileManager() {
               files={files}
               selected={selected}
               onSelect={setSelectedIds}
-              onCopyLinks={copyLinks}
               onRemoved={onRemoved}
             />
           )}
@@ -134,7 +103,6 @@ export function FileManager() {
               files={files}
               selectedIds={selectedIds}
               onSelect={setSelectedIds}
-              onCopyLink={copyLink}
               onRemoved={onRemoved}
             />
           ) : (

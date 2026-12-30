@@ -1,7 +1,10 @@
 import { getDownloadUrl } from "@/lib/s3"
 
-/** Public share link: redirects to a short-lived S3 download URL. */
-export async function GET(_request: Request, ctx: RouteContext<"/f/[id]">) {
+/** Starts the download: redirects to a short-lived S3 download URL. */
+export async function GET(
+  _request: Request,
+  ctx: RouteContext<"/f/[id]/download">
+) {
   const { id } = await ctx.params
 
   let url: string | null

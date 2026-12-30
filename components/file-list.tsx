@@ -1,7 +1,7 @@
-import { DownloadIcon, FolderOpenIcon, LinkIcon } from "lucide-react"
+import { FolderOpenIcon } from "lucide-react"
 
+import { FileRow } from "@/components/file-row"
 import { RemoveFileButton } from "@/components/remove-file-button"
-import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Empty,
@@ -10,22 +10,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item"
+import { ItemGroup } from "@/components/ui/item"
 import { Skeleton } from "@/components/ui/skeleton"
-import { formatBytes, type StoredFile } from "@/lib/files"
-
-const dateFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-})
+import type { StoredFile } from "@/lib/files"
 
 export function FileListSkeleton() {
   return (
@@ -41,13 +28,11 @@ export function FileList({
   files,
   selectedIds,
   onSelect,
-  onCopyLink,
   onRemoved,
 }: {
   files: StoredFile[]
   selectedIds: string[]
   onSelect: (ids: string[]) => void
-  onCopyLink: (id: string) => void
   onRemoved: (ids: string[]) => void
 }) {
   if (!files.length) {
@@ -67,8 +52,10 @@ export function FileList({
   return (
     <ItemGroup className="gap-2">
       {files.map((file) => (
-        <Item key={file.id} variant="outline" role="listitem">
-          <ItemMedia variant="icon">
+        <FileRow
+          key={file.id}
+          file={file}
+          media={
             <Checkbox
               aria-label={`Select ${file.name}`}
               checked={selectedIds.includes(file.id)}
@@ -80,41 +67,10 @@ export function FileList({
                 )
               }
             />
-          </ItemMedia>
-          <ItemContent className="min-w-0">
-            <ItemTitle className="max-w-full">
-              <span className="truncate" title={file.name}>
-                {file.name}
-              </span>
-            </ItemTitle>
-            <ItemDescription>
-              {formatBytes(file.size)} ·{" "}
-              {dateFormat.format(new Date(file.uploadedAt))}
-            </ItemDescription>
-          </ItemContent>
-          <ItemActions>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={`Copy link to ${file.name}`}
-              onClick={() => onCopyLink(file.id)}
-            >
-              <LinkIcon data-icon="inline-start" />
-              <span className="hidden sm:inline">Copy link</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              nativeButton={false}
-              aria-label={`Download ${file.name}`}
-              render={<a href={`/f/${file.id}`} />}
-            >
-              <DownloadIcon data-icon="inline-start" />
-              <span className="hidden sm:inline">Download</span>
-            </Button>
-            <RemoveFileButton file={file} onRemoved={onRemoved} />
-          </ItemActions>
-        </Item>
+          }
+        >
+          <RemoveFileButton file={file} onRemoved={onRemoved} />
+        </FileRow>
       ))}
     </ItemGroup>
   )
