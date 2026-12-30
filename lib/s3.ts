@@ -1,0 +1,122 @@
+import "server-only"
+
+import { randomBytes } from "node:crypto"
+import {
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+  paginateListObjectsV2,
+} from "@aws-sdk/client-s3"
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner"
+
+import type { StoredFile } from "@/lib/files"
+
+// Objects are stored as uploads/<id>/<original file name>, so S3 itself is
+// the only source of truth and no database is needed.
+const PREFIX = "uploads/"
+const UPLOAD_URL_TTL = 60 * 60
+const DOWNLOAD_URL_TTL = 5 * 60
+
+export class S3ConfigError extends Error {}
+
+let client: S3Client | undefined
+
+function getS3() {
+  const bucket = process.env.S3_BUCKET
+  const region = process.env.AWS_REGION
+  if (!bucket || !region) {
+    throw new S3ConfigError(
+      "Storage is not configured. Set S3_BUCKET and AWS_REGION in .env.local."
+    )
+  }
+
+  const endpoint = process.env.S3_ENDPOINT || undefined
+  client ??= new S3Client({
+    region,
+    endpoint,
+    forcePathStyle: Boolean(endpoint),
+    // The default would sign a checksum of an empty body into upload URLs.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+  })
+  return { client, bucket }
+}
+
+function parseKey(key: string) {
+  const [, id, name] = key.match(/^uploads\/([^/]+)\/([^/]+)$/) ?? []
+  return id && name ? { id, name } : null
+}
+
+export async function listFiles(): Promise<StoredFile[]> {
+  const { client, bucket } = getS3()
+  const files: StoredFile[] = []
+
+  for await (const page of paginateListObjectsV2(
+    { client },
+    { Bucket: bucket, Prefix: PREFIX }
+  )) {
+    for (const object of page.Contents ?? []) {
+      const parsed = parseKey(object.Key ?? "")
+      if (!parsed) continue
+      files.push({
+        ...parsed,
+        size: object.Size ?? 0,
+        uploadedAt: (object.LastModified ?? new Date(0)).toISOString(),
+      })
+    }
+  }
+
+  return files.sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))
+}
+
+export async function createUpload(file: {
+  name: string
+  size: number
+  type: string
+}) {
+  const { client, bucket } = getS3()
+  const id = randomBytes(9).toString("base64url")
+  const uploadUrl = await getSignedUrl(
+    client,
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: `${PREFIX}${id}/${file.name}`,
+      ContentType: file.type,
+      ContentLength: file.size,
+    }),
+    { expiresIn: UPLOAD_URL_TTL }
+  )
+  return { id, uploadUrl }
+}
+
+export async function getDownloadUrl(id: string) {
+  if (!/^[\w-]+$/.test(id)) return null
+
+  const { client, bucket } = getS3()
+  const { Contents } = await client.send(
+    new ListObjectsV2Command({
+      Bucket: bucket,
+      Prefix: `${PREFIX}${id}/`,
+      MaxKeys: 1,
+    })
+  )
+  const key = Contents?.[0]?.Key
+  const parsed = key && parseKey(key)
+  if (!parsed) return null
+
+  const asciiName = parsed.name.replace(/[^\x20-\x7e]|["\\]/g, "_")
+  const encodedName = encodeURIComponent(parsed.name).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`
+  )
+  return getSignedUrl(
+    client,
+    new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      // Always download, so an uploaded HTML file is never rendered.
+      ResponseContentDisposition: `attachment; filename="${asciiName}"; filename*=UTF-8''${encodedName}`,
+    }),
+    { expiresIn: DOWNLOAD_URL_TTL }
+  )
+}

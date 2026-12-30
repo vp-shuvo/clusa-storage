@@ -1,0 +1,104 @@
+"use client"
+
+import { useCallback, useEffect, useState } from "react"
+import { CircleAlertIcon } from "lucide-react"
+
+import { Dropzone } from "@/components/dropzone"
+import { FileList, FileListSkeleton } from "@/components/file-list"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { toast } from "@/components/ui/toast"
+import { UploadList } from "@/components/upload-list"
+import { useUploads } from "@/hooks/use-uploads"
+import type { StoredFile } from "@/lib/files"
+
+async function copyLink(id: string) {
+  const url = `${window.location.origin}/f/${id}`
+  try {
+    await navigator.clipboard.writeText(url)
+    toast.add({ type: "success", title: "Link copied", description: url })
+  } catch {
+    // The clipboard is unavailable on plain-HTTP origins.
+    toast.add({ type: "info", title: "Copy this link", description: url })
+  }
+}
+
+async function fetchFiles(): Promise<StoredFile[]> {
+  const response = await fetch("/api/files")
+  const data = await response.json().catch(() => null)
+  if (!response.ok || !data) {
+    throw new Error(data?.error ?? "Could not load files.")
+  }
+  return data.files
+}
+
+export function FileManager() {
+  const [files, setFiles] = useState<StoredFile[]>()
+  const [error, setError] = useState<string>()
+
+  const refresh = useCallback(
+    () =>
+      fetchFiles().then(
+        (loaded) => {
+          setFiles(loaded)
+          setError(undefined)
+        },
+        (reason: Error) => setError(reason.message)
+      ),
+    []
+  )
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  const onUploaded = useCallback(
+    (id: string, file: File) => {
+      toast.add({
+        type: "success",
+        title: "Upload complete",
+        description: file.name,
+        actionProps: { children: "Copy link", onClick: () => copyLink(id) },
+      })
+      void refresh()
+    },
+    [refresh]
+  )
+
+  const { uploads, add, remove, retry } = useUploads(onUploaded)
+
+  return (
+    <>
+      <Dropzone onFiles={add} />
+      <UploadList uploads={uploads} onRemove={remove} onRetry={retry} />
+      <Card>
+        <CardHeader>
+          <CardTitle>Files</CardTitle>
+          <CardDescription>
+            Anyone with a link can download the file.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {error && (
+            <Alert variant="destructive">
+              <CircleAlertIcon />
+              <AlertTitle>Something went wrong</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          {files ? (
+            <FileList files={files} onCopyLink={copyLink} />
+          ) : (
+            !error && <FileListSkeleton />
+          )}
+        </CardContent>
+      </Card>
+    </>
+  )
+}
