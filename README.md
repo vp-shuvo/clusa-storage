@@ -3,6 +3,10 @@
 Upload files, see everything that was uploaded, and share any file with a link.
 There is no login: everything is public.
 
+The home page lists only the files uploaded from the same browser (their ids are
+kept in local storage). `/all-files` lists everything. It has no link and no
+password: anyone who knows the address can see and delete every file.
+
 ## Setup
 
 1. Create an S3 bucket. Keep "Block all public access" **on**; the app uses
@@ -47,7 +51,8 @@ There is no login: everything is public.
 
 | Route             | What it does                                             |
 | ----------------- | -------------------------------------------------------- |
-| `GET /api/files`  | Lists uploaded files                                     |
+| `/all-files` | Page that lists every file |
+| `GET /api/files` | Lists all files, or only those given as `?id=` |
 | `POST /api/files` | Returns a signed URL; the browser uploads directly to S3 |
 | `DELETE /api/files` | Permanently removes the files with the given `ids` |
 | `DELETE /api/files/:id` | Permanently removes a file |

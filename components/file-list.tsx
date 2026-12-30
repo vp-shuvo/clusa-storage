@@ -26,11 +26,13 @@ export function FileListSkeleton() {
 
 export function FileList({
   files,
+  emptyDescription,
   selectedIds,
   onSelect,
   onRemoved,
 }: {
   files: StoredFile[]
+  emptyDescription: string
   selectedIds: string[]
   onSelect: (ids: string[]) => void
   onRemoved: (ids: string[]) => void
@@ -43,7 +45,7 @@ export function FileList({
             <FolderOpenIcon />
           </EmptyMedia>
           <EmptyTitle>No files yet</EmptyTitle>
-          <EmptyDescription>Uploaded files will show up here.</EmptyDescription>
+          <EmptyDescription>{emptyDescription}</EmptyDescription>
         </EmptyHeader>
       </Empty>
     )

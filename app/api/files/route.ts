@@ -15,13 +15,17 @@ function errorResponse(error: unknown, fallback: string) {
   return Response.json({ error: message }, { status: 500 })
 }
 
-/** Lists every uploaded file, newest first. */
-export async function GET() {
+/** Lists files, newest first: the ones given as ?id=, or all of them. */
+export async function GET(request: Request) {
   // Keeps the list from being prerendered at build time.
   await connection()
 
   try {
-    return Response.json({ files: await listFiles() })
+    const ids = new URL(request.url).searchParams.getAll("id")
+    const files = await listFiles()
+    return Response.json({
+      files: ids.length ? files.filter((file) => ids.includes(file.id)) : files,
+    })
   } catch (error) {
     return errorResponse(error, "Could not load files from storage.")
   }
